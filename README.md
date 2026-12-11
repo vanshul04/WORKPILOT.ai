@@ -2,6 +2,12 @@
 
 **Production-oriented AI workspace automation platform with LangGraph orchestration, backend-enforced Human-in-the-Loop (HITL) approvals, strict Pydantic tool validation, RBAC permissions, and immutable audit trails.**
 
+
+https://github.com/user-attachments/assets/2d9f3c3d-4d41-4eee-8e83-cea2c09ef746
+
+
+
+
 ---
 
 ## Project Overview
