@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: workpilot-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-workpilot}
+      POSTGRES_USER: ${POSTGRES_USER:-workpilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-workpilot_dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - workpilot_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-workpilot} -d ${POSTGRES_DB:-workpilot}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: workpilot-backend
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_NAME: ${APP_NAME:-WorkPilot AI}
+      APP_ENV: ${APP_ENV:-development}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      BACKEND_URL: ${BACKEND_URL:-http://localhost:8000}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://workpilot:workpilot_dev_password@postgres:5432/workpilot}
+      APP_SECRET_KEY: ${APP_SECRET_KEY:-change-me-in-production-64-char-random-secret}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-}
+      LOCAL_DEV_AUTH_ENABLED: ${LOCAL_DEV_AUTH_ENABLED:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      OWNER_EMAIL: ${OWNER_EMAIL:-}
+      OWNER_NAME: ${OWNER_NAME:-Workspace Owner}
+      OWNER_PASSWORD: ${OWNER_PASSWORD:-}
+      AI_PROVIDER: ${AI_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      INTEGRATIONS_PROVIDER: ${INTEGRATIONS_PROVIDER:-google}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8000/api/v1/integrations/google/callback}
+      CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173"]}
+      DEFAULT_TIMEZONE: ${DEFAULT_TIMEZONE:-UTC}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: ${FRONTEND_DOCKER_TARGET:-production}
+      args:
+        VITE_API_BASE_URL: ${VITE_DOCKER_API_BASE_URL:-/api/v1}
+        VITE_ENABLE_DEV_AUTH: ${VITE_ENABLE_DEV_AUTH:-false}
+    container_name: workpilot-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  workpilot_pg_data:
